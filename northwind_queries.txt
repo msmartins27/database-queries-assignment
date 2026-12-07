@@ -1,0 +1,128 @@
+
+ASSIGNMENT: EXPLORING THE NORTHWIND SAMPLE DATABASE (MYSQL)
+
+Notes on Schema Naming:
+- In your MySQL Workbench screenshot, table names appear in lowercase
+  (e.g., `customers`, `products`, `orders`)[cite: 8].
+- Depending on which MySQL Northwind script was imported, column names may
+  follow Standard Northwind (`CompanyName`, `ProductName`, `UnitPrice`,
+  `CustomerID`, `BirthDate`) or ported lowercase/snake_case columns.
+  Verify exact column names with `DESCRIBE <table_name>;` if needed.
+- Expected results below describe standard Northwind dataset behavior;
+  exact row counts/values can vary slightly depending on your SQL dump.
+
+
+
+TASK 1: CONNECTING TO THE NORTHWIND DATABASE
+
+-- Purpose: Select the `northwind` database as the active schema so subsequent
+-- queries run against it without needing a database prefix.
+USE northwind;
+-- Expected Result:
+-- Execution succeeds ("Database changed" in CLI or green checkmark in MySQL
+-- Workbench Output), setting `northwind` as the active schema[cite: 8].
+
+-- Purpose: List all tables contained within the active `northwind` database.
+SHOW TABLES;
+-- Expected Result:
+-- Returns a single-column result set listing all tables in `northwind`
+-- (such as `categories`, `customers`, `employees`, `order_details` or
+-- `order details`, `orders`, `products`, `suppliers`, etc.).
+
+
+
+TASK 2: BASIC SQL QUERIES
+
+-- Purpose: Retrieve the first 10 records from the `customers` table to inspect
+-- sample customer data and column structure.
+SELECT *
+FROM customers
+LIMIT 10;
+-- Expected Result:
+-- Returns up to 10 rows with all columns from `customers` (such as customer ID,
+-- company/customer name, contact details, city, and country).
+
+-- Purpose: Display only the product name and unit price for products whose
+-- unit price is strictly greater than $50.
+SELECT ProductName, UnitPrice
+FROM products
+WHERE UnitPrice > 50;
+-- Expected Result:
+-- Returns 2 columns (`ProductName` and `UnitPrice`) containing only products
+-- priced above 50 (in classic Northwind, a small subset of items such as
+-- Côte de Blaye, Thüringer Rostbratwurst, Mishi Kobe Niku, etc.).
+
+
+TASK 3: FILTERING AND SORTING
+
+-- Purpose: Retrieve the details of all orders placed by customers located
+-- in the USA by matching orders to customers and filtering on Country = 'USA'.
+SELECT o.*
+FROM orders o
+INNER JOIN customers c ON o.CustomerID = c.CustomerID
+WHERE c.Country = 'USA';
+-- Expected Result:
+-- Returns all columns from `orders` (`o.*`) for orders belonging to US
+-- customers (in classic Northwind, over 120 orders across US customers).
+
+-- Purpose: List employees from the `employees` table born after 1960, sorted
+-- from oldest to youngest (ascending order by birth date).
+SELECT *
+FROM employees
+WHERE BirthDate > '1960-12-31'
+ORDER BY BirthDate ASC;
+-- Expected Result:
+-- Returns employee rows with `BirthDate` later than 1960-12-31, ordered in
+-- ascending chronological order (earliest birth date first).
+
+
+TASK 4: AGGREGATION AND GROUPING
+
+-- Purpose: Find the total number of products in each category using LEFT JOIN
+-- and GROUP BY so categories with zero matching products are still shown.
+SELECT c.CategoryID, c.CategoryName, COUNT(p.ProductID) AS total_products
+FROM categories c
+LEFT JOIN products p ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryID, c.CategoryName;
+-- Expected Result:
+-- Returns one row per category (`CategoryID`, `CategoryName`, `total_products`)
+-- showing the count of products in each category (in classic Northwind, 8
+-- categories totaling 77 products).
+
+-- Purpose: Calculate the average unit price for products in each supplier's
+-- catalog, rounded to 2 decimal places for readability.
+SELECT s.SupplierID, s.CompanyName, ROUND(AVG(p.UnitPrice), 2) AS average_unit_price
+FROM suppliers s
+INNER JOIN products p ON s.SupplierID = p.SupplierID
+GROUP BY s.SupplierID, s.CompanyName;
+-- Expected Result:
+-- Returns one row per supplier (`SupplierID`, `CompanyName`,
+-- `average_unit_price`) with the mean product `UnitPrice` for that supplier.
+
+
+
+TASK 5: JOIN OPERATIONS
+
+-- Purpose: Retrieve order details—including order ID, order date, product
+-- name, quantity, and unit price—across all orders by joining `orders`,
+-- the order-details table, and `products`.
+-- (Note: If your table is named `order details` with a space, use
+-- `order details` with backticks or quotes instead of `order_details`.)
+SELECT o.OrderID, o.OrderDate, p.ProductName, od.Quantity, od.UnitPrice
+FROM orders o
+INNER JOIN order_details od ON o.OrderID = od.OrderID
+INNER JOIN products p ON od.ProductID = p.ProductID
+ORDER BY o.OrderID ASC;
+-- Expected Result:
+-- Returns line-item rows across orders showing `OrderID`, `OrderDate`,
+-- `ProductName`, `Quantity`, and `UnitPrice`, sorted by `OrderID` ascending.
+
+-- Purpose: List customers who have not placed any orders by performing a LEFT
+-- JOIN from `customers` to `orders` and filtering where no order match exists.
+SELECT c.*
+FROM customers c
+LEFT JOIN orders o ON c.CustomerID = o.CustomerID
+WHERE o.OrderID IS NULL;
+-- Expected Result:
+-- Returns customer records that have zero matching rows in `orders` (in classic
+-- Northwind, customers such as FISSA and PARIS).

@@ -1,0 +1,196 @@
+ Assignment: Exploring the Mflix MongoDB Database
+
+
+Task 1: Connecting to the Mflix Database
+Purpose: Connect to / switch to the `sample_mflix` database so subsequent
+commands run against it.
+use sample_mflix;
+
+ Purpose: List all collections in the active database to confirm the
+`movies` and `comments` collections are available.
+show collections;
+ Expected Result:
+Switches the active database to `sample_mflix` and lists the collections
+present (such as `comments`, `movies`, `sessions`, `theaters`, and `users`).
+
+
+
+Task 2: Basic MongoDB Queries
+ Purpose: Retrieve the details (all fields) of the first 10 movie documents
+from the `movies` collection.
+db.movies.find().limit(10);
+ Expected Result:
+ Returns 10 movie documents containing fields such as `_id`, `title`, `year`,
+ `genres`, `cast`, `plot`, `awards`, and `imdb`.
+
+Purpose: Display only the titles of movies with more than 3 award wins
+ (`$gt: 3`) in the "Adventure" category (`genres: "Adventure"`).
+db.movies.find(
+  {
+    genres: "Adventure",
+    "awards.wins": { $gt: 3 }
+  },
+  {
+    title: 1,
+    _id: 0
+  }
+);
+ Expected Result:
+Returns documents containing only the `title` field for Adventure movies that
+ have strictly more than 3 award wins.
+
+
+
+ Task 3: Filtering and Sorting
+
+ Purpose: Find all movies released after the year 2010 (`year > 2010`).
+db.movies.find({
+  year: { $gt: 2010 }
+});
+ Expected Result:
+Returns movie documents whose `year` field is greater than 2010.
+
+ Purpose: Display the name of the user with the highest number of comments.
+ Groups comments by user (`email` and `name`), counts them, sorts descending
+ by count, and limits to the top user.
+db.comments.aggregate([
+  {
+    $group: {
+      _id: { name: "$name", email: "$email" },
+      commentCount: { $sum: 1 }
+    }
+  },
+  {
+    $sort: { commentCount: -1 }
+  },
+  {
+    $limit: 1
+  },
+  {
+    $project: {
+      _id: 0,
+      name: "$_id.name",
+      commentCount: 1
+    }
+  }
+]);
+ Expected Result:
+ Returns 1 document showing the `name` and `commentCount` of the user who
+ posted the greatest number of comments.
+
+
+ Task 4: Aggregation and Grouping
+
+Purpose: Calculate the average IMDB rating for each movie in the `movies`
+collection (filtering for numeric `imdb.rating` values and rounding to 1
+ decimal place).
+db.movies.aggregate([
+  {
+    $match: {
+      "imdb.rating": { $type: ["double", "int", "long"] }
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      title: 1,
+      averageImdbRating: { $round: ["$imdb.rating", 1] }
+    }
+  }
+]);
+ Expected Result:
+ Returns documents showing each movie's `title` and its `averageImdbRating`.
+
+ Purpose: Find the total number of movies in each genre. Unwinds the `genres`
+array so each genre is counted individually, groups by genre, and sorts
+descending by count.
+db.movies.aggregate([
+  {
+    $unwind: "$genres"
+  },
+  {
+    $group: {
+      _id: "$genres",
+      totalMovies: { $sum: 1 }
+    }
+  },
+  {
+    $sort: { totalMovies: -1 }
+  },
+  {
+    $project: {
+      _id: 0,
+      genre: "$_id",
+      totalMovies: 1
+    }
+  }
+]);
+ Expected Result:
+Returns one document per genre with `genre` and `totalMovies`, ordered from
+ highest to lowest movie count.
+
+
+Task 5: Join Operations (Referenced Documents)
+ Purpose: Display the 5 latest comments along with their associated movie
+ title by sorting comments by `date` descending, taking the top 5, and joining
+ `comments.movie_id` with `movies._id` via `$lookup`.
+db.comments.aggregate([
+  {
+    $sort: { date: -1 }
+  },
+  {
+    $limit: 5
+  },
+  {
+    $lookup: {
+      from: "movies",
+      localField: "movie_id",
+      foreignField: "_id",
+      as: "movieInfo"
+    }
+  },
+  {
+    $unwind: {
+      path: "$movieInfo",
+      preserveNullAndEmptyArrays: true
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      name: 1,
+      text: 1,
+      date: 1,
+      movieTitle: "$movieInfo.title"
+    }
+  }
+]);
+ Expected Result:
+ Returns 5 documents representing the most recent comments, showing `name`,
+ `text`, `date`, and `movieTitle`.
+
+ Purpose: Display the five movies that have won the most awards by filtering
+ valid numeric `awards.wins`, sorting descending, and limiting to 5.
+db.movies.aggregate([
+  {
+    $match: {
+      "awards.wins": { $type: ["int", "long", "double"] }
+    }
+  },
+  {
+    $sort: { "awards.wins": -1 }
+  },
+  {
+    $limit: 5
+  },
+  {
+    $project: {
+      _id: 0,
+      title: 1,
+      awardsWon: "$awards.wins"
+    }
+  }
+]);
+ Expected Result:
+ Returns 5 movie documents with the highest `awardsWon` counts, sorted from
+ highest to lowest.
